@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "id.go.bps.kintra.app-mergeDebugResources-31:/values-w600dp-land-v13/values-w600dp-land-v13.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\BPS\\.gradle\\caches\\transforms-4\\fbe0315f2ea84d5f190ed2e77da0b939\\transformed\\material-1.11.0\\res\\values-w600dp-land-v13\\values-w600dp-land-v13.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "54",
+                        "endOffsets": "105"
+                    }
+                }
+            ]
+        }
+    ]
+}
