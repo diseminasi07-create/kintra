@@ -437,57 +437,76 @@
                         <div class="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 font-medium" x-text="quotaError"></div>
                     </template>
 
-                    {{-- Quick Proportional Reset Bar --}}
-                    <div class="rounded-2xl border border-indigo-100 bg-indigo-50/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2">
+                    {{-- Excel Paste Area & Quick Proportional Reset Bar --}}
+                    <div @paste.prevent="handleQuotaPaste($event, null)"
+                         tabindex="0"
+                         class="rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 px-4 py-3 text-xs text-indigo-900 space-y-2 focus:outline-none focus:border-indigo-500">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <strong>Copas Langsung dari Excel:</strong> Klik di kotak ini atau di sel kolom <strong>Kuota Kecamatan</strong> lalu tekan <strong>Ctrl + V</strong>.
+                                <span class="block text-[11px] text-indigo-700 mt-0.5">Mendukung paste <strong>1 kolom angka kuota</strong> (berurutan ke bawah) atau <strong>2 kolom (Kecamatan | Kuota)</strong>.</span>
+                            </div>
+                            <div class="text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-indigo-200">
+                                Total Kuota: <strong class="text-indigo-700 text-sm" x-text="quotaModalTotal"></strong> mitra
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-indigo-200/70 flex flex-wrap items-center gap-2">
                             <span class="font-semibold text-slate-700">Reset Proporsional SE 2026:</span>
                             <input type="number" min="1" max="20000" x-model.number="quotaInput"
-                                   class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 text-center outline-none focus:border-indigo-400">
+                                   class="w-24 px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold text-slate-800 text-center outline-none focus:border-indigo-400">
                             <button type="button" @click="resetQuotaProportional()" :disabled="savingQuota"
-                                    class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold transition">
+                                    class="px-3 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold transition">
                                 Hitung Ulang Proporsional
                             </button>
                         </div>
-                        <div class="text-slate-600">
-                            Total Kuota Tabel: <strong class="text-indigo-700 text-sm" x-text="quotaModalTotal"></strong> mitra
-                        </div>
                     </div>
 
-                    {{-- District Quota Table --}}
-                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                                    <th class="px-4 py-3">Kecamatan</th>
-                                    <th class="px-4 py-3 text-center">Mitra SE 2026</th>
-                                    <th class="px-4 py-3 text-center">Sudah Ditawarkan</th>
-                                    <th class="px-4 py-3 text-right w-40">Kuota Kecamatan</th>
+                    {{-- Excel-like District Quota Table --}}
+                    <div class="overflow-x-auto rounded-xl border border-slate-300 max-h-[46vh]">
+                        <table class="w-full text-left text-xs border-collapse excel-grid-table bg-white">
+                            <thead class="bg-slate-100 text-slate-700 font-bold sticky top-0 z-10">
+                                <tr class="bg-slate-200/70 text-[10px] text-slate-500 text-center">
+                                    <th class="w-9 py-1">#</th>
+                                    <th class="py-1">A</th>
+                                    <th class="py-1">B</th>
+                                    <th class="py-1">C</th>
+                                    <th class="py-1 w-40">D</th>
+                                </tr>
+                                <tr>
+                                    <th class="px-2 py-2 text-center bg-slate-100"></th>
+                                    <th class="px-3 py-2">Kecamatan</th>
+                                    <th class="px-3 py-2 text-center">Mitra SE 2026</th>
+                                    <th class="px-3 py-2 text-center">Sudah Ditawarkan</th>
+                                    <th class="px-3 py-2 text-right">Kuota Kecamatan (Edit / Paste)</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <template x-for="(dq, key) in districtQuotas" :key="key">
+                            <tbody>
+                                <template x-for="(dq, key, idx) in districtQuotas" :key="key">
                                     <tr class="hover:bg-slate-50/70">
-                                        <td class="px-4 py-2.5 font-bold text-slate-800" x-text="dq.district"></td>
-                                        <td class="px-4 py-2.5 text-center text-slate-600" x-text="dq.se2026_count"></td>
-                                        <td class="px-4 py-2.5 text-center">
+                                        <td class="px-2 py-1.5 text-center text-slate-400 bg-slate-50 font-mono" x-text="idx + 1"></td>
+                                        <td class="px-3 py-1.5 font-bold text-slate-800" x-text="dq.district"></td>
+                                        <td class="px-3 py-1.5 text-center text-slate-600" x-text="dq.se2026_count"></td>
+                                        <td class="px-3 py-1.5 text-center">
                                             <span class="px-2 py-0.5 rounded-full font-semibold"
                                                   :class="dq.offered > (districtQuotaInputs[key] ?? dq.quota) ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
                                                   x-text="dq.offered"></span>
                                         </td>
-                                        <td class="px-4 py-2.5 text-right">
+                                        <td class="p-0 bg-indigo-50/20">
                                             <input type="number" min="0" max="10000" required
                                                    x-model.number="districtQuotaInputs[key]"
-                                                   class="w-28 px-3 py-1.5 rounded-xl border border-slate-200 text-right font-bold text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                                                   @paste="handleQuotaPaste($event, key)"
+                                                   class="excel-grid-input text-right font-bold text-slate-800">
                                         </td>
                                     </tr>
                                 </template>
                             </tbody>
                             <tfoot>
-                                <tr class="bg-slate-50 border-t border-slate-200 font-bold text-slate-800">
-                                    <td class="px-4 py-3">Total Keseluruhan</td>
-                                    <td class="px-4 py-3 text-center" x-text="summary.total_se2026"></td>
-                                    <td class="px-4 py-3 text-center text-emerald-700" x-text="summary.total_offered"></td>
-                                    <td class="px-4 py-3 text-right text-indigo-700 text-sm" x-text="quotaModalTotal"></td>
+                                <tr class="bg-slate-100 font-bold text-slate-800">
+                                    <td class="px-2 py-2.5 text-center text-slate-400 font-mono">&Sigma;</td>
+                                    <td class="px-3 py-2.5">Total Keseluruhan</td>
+                                    <td class="px-3 py-2.5 text-center" x-text="summary.total_se2026"></td>
+                                    <td class="px-3 py-2.5 text-center text-emerald-700" x-text="summary.total_offered"></td>
+                                    <td class="px-3 py-2.5 text-right text-indigo-700 text-sm" x-text="quotaModalTotal"></td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -1164,6 +1183,46 @@ function kepka2027Page(initialDistrictQuotas, initialSummary, initialQuota) {
             this.districtQuotaInputs = map;
             this.quotaInput = this.totalQuota;
             this.quotaEditModalOpen = true;
+        },
+
+        handleQuotaPaste(event, startKey) {
+            const text = (event.clipboardData || window.clipboardData)?.getData('text');
+            if (!text) return;
+            const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim() !== '');
+            if (!lines.length) return;
+            if (lines.length === 1 && !lines[0].includes('\t') && startKey !== null) {
+                return; // Normal single-number paste into one input
+            }
+
+            event.preventDefault();
+            const keys = Object.keys(this.districtQuotas || {});
+            const normalizeDist = (val) => {
+                const clean = String(val || '').replace(/^\(\d+\)\s*/, '').trim().toUpperCase();
+                return clean === 'UB' ? 'WONOSOBO' : clean;
+            };
+
+            let startIndex = startKey ? keys.indexOf(startKey) : 0;
+            if (startIndex < 0) startIndex = 0;
+
+            let rowOffset = 0;
+            lines.forEach((line, idx) => {
+                const cols = line.split('\t').map(c => c.trim());
+                if (cols.length >= 2) {
+                    const distName = normalizeDist(cols[0]);
+                    const num = parseInt(String(cols[cols.length - 1]).replace(/[^\d]/g, ''), 10);
+                    if (idx === 0 && isNaN(num)) return; // Skip header row
+                    if (!isNaN(num) && keys.includes(distName)) {
+                        this.districtQuotaInputs[distName] = num;
+                    }
+                } else {
+                    const num = parseInt(String(cols[0]).replace(/[^\d]/g, ''), 10);
+                    if (idx === 0 && isNaN(num)) return; // Skip header row
+                    if (!isNaN(num) && keys[startIndex + rowOffset]) {
+                        this.districtQuotaInputs[keys[startIndex + rowOffset]] = num;
+                        rowOffset++;
+                    }
+                }
+            });
         },
 
         async resetQuotaProportional() {
