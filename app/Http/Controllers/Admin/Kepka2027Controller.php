@@ -591,44 +591,77 @@ class Kepka2027Controller extends Controller
     }
 
     /**
-     * Update target kuota total (khusus Admin).
+     * Update kuota per kecamatan (khusus Admin).
      */
     public function updateQuota(Request $request)
     {
         if (Auth::user()->role !== 'admin') {
             return response()->json([
                 'success' => false,
-                'message' => 'Hanya Admin yang diizinkan mengubah target kuota.',
+                'message' => 'Hanya Admin yang diizinkan mengubah kuota.',
             ], 403);
         }
 
+        $baselineActivityId = $request->input('baseline_activity_id') ? (int) $request->input('baseline_activity_id') : null;
+
+        if ($request->boolean('reset_to_proportional')) {
+            $validated = $request->validate([
+                'total_quota' => ['required', 'integer', 'min:1', 'max:20000'],
+            ]);
+            $newTotal = (int) $validated['total_quota'];
+            $this->saveSettings($newTotal, []);
+
+            AuditLogger::log(
+                'kepka2027.quota_reset',
+                "Mereset kuota Kepka 2027 ke proporsional otomatis dengan total {$newTotal} mitra.",
+                null,
+                null,
+                ['total_quota' => $newTotal]
+            );
+
+            $quotaInfo = $this->calculateDistrictQuotas($newTotal, $baselineActivityId);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Kuota berhasil direset ke proporsional SE 2026 (Total: {$newTotal} mitra).",
+                'total_quota' => $quotaInfo['summary']['total_quota'],
+                'summary' => $quotaInfo['summary'],
+                'districts' => $quotaInfo['districts'],
+            ]);
+        }
+
         $validated = $request->validate([
-            'total_quota' => ['required', 'integer', 'min:1', 'max:20000'],
+            'district_quotas' => ['required', 'array', 'min:1'],
+            'district_quotas.*' => ['required', 'integer', 'min:0', 'max:10000'],
         ], [
-            'total_quota.required' => 'Target kuota wajib diisi.',
-            'total_quota.integer' => 'Target kuota harus berupa angka.',
-            'total_quota.min' => 'Target kuota minimal 1.',
+            'district_quotas.required' => 'Data kuota per kecamatan wajib diisi.',
+            'district_quotas.*.integer' => 'Kuota setiap kecamatan harus berupa angka bulat.',
+            'district_quotas.*.min' => 'Kuota kecamatan minimal 0.',
         ]);
 
-        $oldQuota = $this->getSavedTotalQuota();
-        $newQuota = (int) $validated['total_quota'];
-        $this->saveTotalQuota($newQuota);
+        $cleanDistrictQuotas = [];
+        foreach ($validated['district_quotas'] as $dist => $val) {
+            $cleanDistrictQuotas[$this->normalizeDistrict((string) $dist)] = (int) $val;
+        }
+
+        $newTotal = max(1, array_sum($cleanDistrictQuotas));
+        $oldTotal = $this->getSavedTotalQuota();
+        $this->saveSettings($newTotal, $cleanDistrictQuotas);
 
         AuditLogger::log(
             'kepka2027.quota_updated',
-            "Mengubah target kuota Kepka 2027 dari {$oldQuota} menjadi {$newQuota} mitra.",
+            "Memperbarui kuota per kecamatan Kepka 2027 (Total: {$oldTotal} -> {$newTotal} mitra).",
             null,
-            ['total_quota' => $oldQuota],
-            ['total_quota' => $newQuota]
+            ['total_quota' => $oldTotal],
+            ['total_quota' => $newTotal, 'district_quotas' => $cleanDistrictQuotas]
         );
 
-        $baselineActivityId = $request->input('baseline_activity_id') ? (int) $request->input('baseline_activity_id') : null;
-        $quotaInfo = $this->calculateDistrictQuotas($newQuota, $baselineActivityId);
+        $quotaInfo = $this->calculateDistrictQuotas($newTotal, $baselineActivityId);
 
         return response()->json([
             'success' => true,
-            'message' => "Target kuota Kepka 2027 berhasil diperbarui menjadi {$newQuota} mitra.",
-            'total_quota' => $newQuota,
+            'message' => "Kuota per kecamatan berhasil disimpan (Total keseluruhan: {$newTotal} mitra).",
+            'total_quota' => $quotaInfo['summary']['total_quota'],
             'summary' => $quotaInfo['summary'],
             'districts' => $quotaInfo['districts'],
         ]);
@@ -1117,6 +1150,18 @@ class Kepka2027Controller extends Controller
             }
         }
 
+        // Terapkan override kuota per kecamatan jika Admin sudah mengatur manual
+        $savedDistrictQuotas = $this->getSavedDistrictQuotas();
+        if (!empty($savedDistrictQuotas)) {
+            foreach ($allocations as $dist => &$rowRef) {
+                if (array_key_exists($dist, $savedDistrictQuotas)) {
+                    $rowRef['quota'] = max(0, (int) $savedDistrictQuotas[$dist]);
+                }
+            }
+            unset($rowRef);
+            $totalQuota = max(1, array_sum(array_column($allocations, 'quota')));
+        }
+
         $districts = [];
         $fullCount = 0;
         $totalOffered = 0;
@@ -1158,26 +1203,42 @@ class Kepka2027Controller extends Controller
         ];
     }
 
-    private function getSavedTotalQuota(): int
+    private function getSavedSettings(): array
     {
         $path = storage_path('app/kepka2027_settings.json');
         if (is_file($path)) {
             $data = json_decode((string) file_get_contents($path), true);
-            if (isset($data['total_quota']) && (int) $data['total_quota'] > 0) {
-                return (int) $data['total_quota'];
+            if (is_array($data)) {
+                return [
+                    'total_quota' => isset($data['total_quota']) && (int) $data['total_quota'] > 0 ? (int) $data['total_quota'] : 500,
+                    'district_quotas' => isset($data['district_quotas']) && is_array($data['district_quotas']) ? $data['district_quotas'] : [],
+                ];
             }
         }
-        return 500;
+        return ['total_quota' => 500, 'district_quotas' => []];
     }
 
-    private function saveTotalQuota(int $quota): void
+    private function getSavedTotalQuota(): int
+    {
+        return $this->getSavedSettings()['total_quota'];
+    }
+
+    private function getSavedDistrictQuotas(): array
+    {
+        return $this->getSavedSettings()['district_quotas'];
+    }
+
+    private function saveSettings(int $totalQuota, array $districtQuotas): void
     {
         $path = storage_path('app/kepka2027_settings.json');
         $dir = dirname($path);
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
         }
-        file_put_contents($path, json_encode(['total_quota' => max(1, $quota)], JSON_PRETTY_PRINT));
+        file_put_contents($path, json_encode([
+            'total_quota' => max(1, $totalQuota),
+            'district_quotas' => $districtQuotas,
+        ], JSON_PRETTY_PRINT));
     }
 
     private function applyDistrictFilter($query, string $districtFilter): void

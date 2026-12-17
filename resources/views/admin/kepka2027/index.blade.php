@@ -176,9 +176,9 @@
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Target Kuota</span>
                 <div class="flex items-center gap-2">
                     @if($isSuperAdmin)
-                        <button type="button" @click="quotaEditModalOpen = true"
+                        <button type="button" @click="openQuotaModal()"
                                 class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-100/80 hover:bg-indigo-200/80 text-indigo-700 transition"
-                                title="Edit Target Kuota (Khusus Admin)">
+                                title="Edit Kuota per Kecamatan (Khusus Admin)">
                             Edit
                         </button>
                     @endif
@@ -406,7 +406,7 @@
         </table>
     </div>
 
-    {{-- Modal Edit Kuota (Khusus Admin) --}}
+    {{-- Modal Edit Kuota per Kecamatan (Khusus Admin) --}}
     @if($isSuperAdmin)
         <div x-show="quotaEditModalOpen" x-cloak
              x-transition:enter="transition ease-out duration-200"
@@ -421,25 +421,78 @@
                  x-transition:enter="transition ease-out duration-200"
                  x-transition:enter-start="opacity-0 scale-95"
                  x-transition:enter-end="opacity-100 scale-100"
-                 class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+                 class="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
                 <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/70">
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">Edit Target Kuota Kepka 2027</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Khusus Administrator. Kuota tiap kecamatan dihitung ulang proporsional.</p>
+                        <h3 class="text-base font-bold text-slate-900">Edit Kuota per Kecamatan (Kepka 2027)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Khusus Administrator. Ubah kuota masing-masing kecamatan pada tabel di bawah.</p>
                     </div>
                     <button type="button" @click="quotaEditModalOpen = false" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
-                <form @submit.prevent="submitQuotaUpdate()" class="p-6 space-y-4">
+
+                <form @submit.prevent="submitQuotaUpdate()" class="p-6 space-y-4 overflow-y-auto flex-1">
                     <template x-if="quotaError">
                         <div class="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 font-medium" x-text="quotaError"></div>
                     </template>
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Target Total Kuota Mitra</label>
-                        <input type="number" min="1" max="20000" required x-model.number="quotaInput"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+
+                    {{-- Quick Proportional Reset Bar --}}
+                    <div class="rounded-2xl border border-indigo-100 bg-indigo-50/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-slate-700">Reset Proporsional SE 2026:</span>
+                            <input type="number" min="1" max="20000" x-model.number="quotaInput"
+                                   class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 text-center outline-none focus:border-indigo-400">
+                            <button type="button" @click="resetQuotaProportional()" :disabled="savingQuota"
+                                    class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-bold transition">
+                                Hitung Ulang Proporsional
+                            </button>
+                        </div>
+                        <div class="text-slate-600">
+                            Total Kuota Tabel: <strong class="text-indigo-700 text-sm" x-text="quotaModalTotal"></strong> mitra
+                        </div>
                     </div>
+
+                    {{-- District Quota Table --}}
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+                                    <th class="px-4 py-3">Kecamatan</th>
+                                    <th class="px-4 py-3 text-center">Mitra SE 2026</th>
+                                    <th class="px-4 py-3 text-center">Sudah Ditawarkan</th>
+                                    <th class="px-4 py-3 text-right w-40">Kuota Kecamatan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-for="(dq, key) in districtQuotas" :key="key">
+                                    <tr class="hover:bg-slate-50/70">
+                                        <td class="px-4 py-2.5 font-bold text-slate-800" x-text="dq.district"></td>
+                                        <td class="px-4 py-2.5 text-center text-slate-600" x-text="dq.se2026_count"></td>
+                                        <td class="px-4 py-2.5 text-center">
+                                            <span class="px-2 py-0.5 rounded-full font-semibold"
+                                                  :class="dq.offered > (districtQuotaInputs[key] ?? dq.quota) ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
+                                                  x-text="dq.offered"></span>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-right">
+                                            <input type="number" min="0" max="10000" required
+                                                   x-model.number="districtQuotaInputs[key]"
+                                                   class="w-28 px-3 py-1.5 rounded-xl border border-slate-200 text-right font-bold text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none">
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-50 border-t border-slate-200 font-bold text-slate-800">
+                                    <td class="px-4 py-3">Total Keseluruhan</td>
+                                    <td class="px-4 py-3 text-center" x-text="summary.total_se2026"></td>
+                                    <td class="px-4 py-3 text-center text-emerald-700" x-text="summary.total_offered"></td>
+                                    <td class="px-4 py-3 text-right text-indigo-700 text-sm" x-text="quotaModalTotal"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
                     <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
                         <button type="button" @click="quotaEditModalOpen = false"
                                 class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">
@@ -447,7 +500,7 @@
                         </button>
                         <button type="submit" :disabled="savingQuota"
                                 class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold shadow-xs">
-                            <span x-text="savingQuota ? 'Menyimpan...' : 'Simpan Kuota'"></span>
+                            <span x-text="savingQuota ? 'Menyimpan...' : 'Simpan Kuota Kecamatan'"></span>
                         </button>
                     </div>
                 </form>
@@ -961,6 +1014,7 @@ function kepka2027Page(initialDistrictQuotas, initialSummary, initialQuota) {
         toastWarning: '',
         quotaEditModalOpen: false,
         quotaInput: initialQuota || 500,
+        districtQuotaInputs: {},
         savingQuota: false,
         quotaError: '',
         modalOpen: false,
@@ -1097,6 +1151,62 @@ function kepka2027Page(initialDistrictQuotas, initialSummary, initialQuota) {
             return this.districtQuotas[this.form.district] || null;
         },
 
+        get quotaModalTotal() {
+            return Object.values(this.districtQuotaInputs || {}).reduce((acc, v) => acc + (parseInt(v, 10) || 0), 0);
+        },
+
+        openQuotaModal() {
+            this.quotaError = '';
+            const map = {};
+            Object.keys(this.districtQuotas || {}).forEach((k) => {
+                map[k] = Number(this.districtQuotas[k].quota || 0);
+            });
+            this.districtQuotaInputs = map;
+            this.quotaInput = this.totalQuota;
+            this.quotaEditModalOpen = true;
+        },
+
+        async resetQuotaProportional() {
+            this.savingQuota = true;
+            this.quotaError = '';
+            try {
+                const res = await fetch(@js(route('admin.kepka2027.quota')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        reset_to_proportional: true,
+                        total_quota: this.quotaInput,
+                        baseline_activity_id: @js($baselineActivity?->id)
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    this.quotaError = json.message || 'Gagal menghitung ulang kuota.';
+                    return;
+                }
+                this.totalQuota = json.total_quota;
+                if (json.summary) this.summary = json.summary;
+                if (json.districts) {
+                    this.districtQuotas = json.districts;
+                    const map = {};
+                    Object.keys(json.districts).forEach((k) => {
+                        map[k] = Number(json.districts[k].quota || 0);
+                    });
+                    this.districtQuotaInputs = map;
+                }
+                this.toastSuccess = json.message;
+                this.reloadTable(false);
+            } catch (e) {
+                this.quotaError = 'Terjadi kesalahan jaringan.';
+            } finally {
+                this.savingQuota = false;
+            }
+        },
+
         async submitQuotaUpdate() {
             this.savingQuota = true;
             this.quotaError = '';
@@ -1109,7 +1219,7 @@ function kepka2027Page(initialDistrictQuotas, initialSummary, initialQuota) {
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
                     body: JSON.stringify({
-                        total_quota: this.quotaInput,
+                        district_quotas: this.districtQuotaInputs,
                         baseline_activity_id: @js($baselineActivity?->id)
                     })
                 });
