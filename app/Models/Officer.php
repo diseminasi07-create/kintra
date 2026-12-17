@@ -76,6 +76,11 @@ class Officer extends Model
         return $this->belongsTo(User::class, 'kepka_2027_updated_by');
     }
 
+    public function kepka2027Objections(): HasMany
+    {
+        return $this->hasMany(Kepka2027Objection::class, 'officer_id')->latest();
+    }
+
     public static function getKepka2027Flags(): array
     {
         return [

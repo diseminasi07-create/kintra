@@ -70,7 +70,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', AdminMiddleware::cla
     Route::get('recap/{activity}/export-xlsx', [RecapController::class, 'exportXlsx'])->name('recap.export');
     Route::get('recap/{activity}/print', [RecapController::class, 'printView'])->name('recap.print');
     Route::get('kepka-2027', [Kepka2027Controller::class, 'index'])->name('kepka2027.index');
+    Route::get('kepka-2027/data', [Kepka2027Controller::class, 'data'])->name('kepka2027.data');
     Route::get('kepka-2027/export', [Kepka2027Controller::class, 'export'])->name('kepka2027.export');
+    Route::get('kepka-2027/template', [Kepka2027Controller::class, 'downloadTemplate'])->name('kepka2027.template');
+    Route::get('kepka-2027/export-not-found', [Kepka2027Controller::class, 'exportNotFound'])->name('kepka2027.export-not-found');
+    Route::get('kepka-2027/{officer}/objections', [Kepka2027Controller::class, 'objections'])->name('kepka2027.objections.index');
 
     // Operational Routes (Admin & Pengawas/Organik BPS)
     Route::middleware(AdminMiddleware::class . ':operational')->group(function () {
@@ -101,7 +105,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', AdminMiddleware::cla
 
         // Finalize Draft Evaluations
         Route::post('recap/{activity}/{officer}/finalize', [RecapController::class, 'finalizeOfficer'])->name('recap.finalize');
+        Route::post('kepka-2027/quota', [Kepka2027Controller::class, 'updateQuota'])->name('kepka2027.quota');
+        Route::post('kepka-2027/import', [Kepka2027Controller::class, 'importTemplate'])->name('kepka2027.import');
         Route::post('kepka-2027/{officer}', [Kepka2027Controller::class, 'store'])->name('kepka2027.store');
+        Route::post('kepka-2027/{officer}/objections', [Kepka2027Controller::class, 'storeObjection'])->name('kepka2027.objections.store');
     });
 
     // Strict Admin Routes (Administrator BPS Only)
